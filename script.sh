@@ -117,7 +117,7 @@ if [ -n "${DB_NAME}" ] && [ -n "${SERVER}" ] ; then
   echo "============"
 
   if run_mysql_backup "$DB_NAME" ; then
-    echo "Done MYSQL"
+    echo "Done MYSQL $DB_NAME"
   else
     BACKUP_FAILED=true
   fi
