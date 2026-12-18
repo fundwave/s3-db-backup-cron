@@ -45,8 +45,9 @@ then
 fi
 
 run_mysql_backup() {
+  local database=$1
   echo "Step 1. Mysqldump"
-  if ! "$CURRENT_DIR/mysql/mysql-backup.sh" "$MYSQL_USERNAME" "$MYSQL_PASSWORD" "$SERVER" "$DB_NAME" "$FILE_NAME" "$FILE_PATH" ; then
+  if ! "$CURRENT_DIR/mysql/mysql-backup.sh" "$MYSQL_USERNAME" "$MYSQL_PASSWORD" "$SERVER" "$database" "$FILE_NAME" "$FILE_PATH" ; then
     echo "MYSQL dump failed, skipping upload and cleanup." 1>&2;
     return 1
   fi
@@ -60,6 +61,36 @@ run_mysql_backup() {
   echo "Step 3. Cleaning it up"
   "$CURRENT_DIR/mysql/clean.sh" "$FILE_NAME"
   return 0
+}
+
+list_mysql_databases() {
+  MYSQL_PWD="$MYSQL_PASSWORD" mysql -h "$SERVER" --user="$MYSQL_USERNAME" -N -B -e "SELECT schema_name FROM information_schema.schemata
+    WHERE schema_name NOT IN ('mysql', 'sys', 'information_schema', 'performance_schema') ORDER BY schema_name"
+}
+
+# Each database goes to <S3_PREFIX><database>/<FILE_NAME>.tar.gz, dumped under <FILE_PATH><database>/
+run_all_mysql_backups() {
+  local databases database failed=()
+  if ! databases=$(list_mysql_databases) ; then
+    echo "Couldn't list the databases on ${SERVER}." 1>&2;
+    return 1
+  fi
+  if [ -z "$databases" ] ; then
+    echo "No databases to back up on ${SERVER}." 1>&2;
+    return 1
+  fi
+  echo "Backing up $(wc -l <<< "$databases") databases"
+  while IFS= read -r database; do
+    echo "Database: ${database}"
+    mkdir -p "${FILE_PATH}${database}" || { failed+=("$database"); continue; }
+    if ! ( export FILE_PATH="${FILE_PATH}${database}/" S3_PREFIX="${S3_PREFIX}${database}/"; run_mysql_backup "$database" ) ; then
+      failed+=("$database")
+    fi
+  done <<< "$databases"
+  if [ ${#failed[@]} -gt 0 ] ; then
+    echo "MYSQL backup failed for: ${failed[*]}" 1>&2;
+    return 1
+  fi
 }
 
 run_mongo_backup() {
@@ -80,12 +111,23 @@ run_mongo_backup() {
   return 0
 }
 
-if ! [ -z ${DB_NAME} ] && ! [  -z ${SERVER} ] ; then 
+if [ -n "${DB_NAME}" ] && [ -n "${SERVER}" ] ; then
 
   echo "MYSQL BACKUP"
   echo "============"
 
-  if run_mysql_backup ; then
+  if run_mysql_backup "$DB_NAME" ; then
+    echo "Done MYSQL"
+  else
+    BACKUP_FAILED=true
+  fi
+
+elif [ -n "${MYSQL_USERNAME}" ] && [ -n "${SERVER}" ] ; then
+
+  echo "MYSQL BACKUP (all databases)"
+  echo "============================"
+
+  if run_all_mysql_backups ; then
     echo "Done MYSQL"
   else
     BACKUP_FAILED=true

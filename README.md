@@ -39,6 +39,7 @@ Add the below section to your docker compose:
       - MYSQL_USERNAME=
       - MYSQL_PASSWORD=
       - SERVER=
+      # Leave empty to back up every database except mysql, sys, information_schema and performance_schema
       - DB_NAME=
       # Only when backing up MongoDB
       - MONGODB_URI=
@@ -63,6 +64,8 @@ Add the below section to your docker compose:
 ### NOTE
 
 Backups are always enabled by default. If you wish to disable backups, you can set the BACKUPS_DISABLED environment variable as `TRUE` or `true`.
+
+When `MYSQL_USERNAME` is set and `DB_NAME` is not, every database on `SERVER` is backed up except `mysql`, `sys`, `information_schema` and `performance_schema`. Each one is stored as `<S3_PREFIX><database>/<FILE_NAME>.tar.gz`. A failed database doesn't stop the others, but the run then exits with an error.
 
 Setting `S3_TAG_KEY` tags every uploaded backup object (MySQL and MongoDB) with `S3_TAG_KEY=S3_TAG_VALUE`. `S3_TAG_VALUE` is optional, the tag is then created with an empty value. Tagging requires the `s3:PutObjectTagging` permission on the bucket.
 
