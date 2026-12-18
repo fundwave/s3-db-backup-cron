@@ -4,7 +4,7 @@ set -o pipefail
 
 FILE=${1:-'backup'}
 BUCKET=${2}
-FILE_PATH=$(dirname $FILE_PATH$FILE)
+FILE_PATH=$(dirname "$FILE_PATH$FILE")
 FILE_PATH="${FILE_PATH}""/"
 
 echo "$FILE_PATH""$FILE"
