@@ -55,6 +55,7 @@ export S3_TAGGING
 if [ $BACKUPS_DISABLED == 'TRUE' ] || [ $BACKUPS_DISABLED == 'true' ]
 then
   echo "No backups since BACKUPS_DISABLED is set to $BACKUPS_DISABLED ."
+  result succeeded 0 0 "BACKUPS_DISABLED is set"
   exit 0
 fi
 
@@ -82,7 +83,7 @@ run_mysql_backup() {
   for try in 1 2 3; do
     password=$(mysql_password) || { echo "Error: couldn't get an RDS IAM token." 1>&2; rm -f "$errors"; return 1; }
     status=0
-    "$CURRENT_DIR/mysql/mysql-backup.sh" "$MYSQL_USERNAME" "$password" "$SERVER" "$database" "$FILE_NAME" "$FILE_PATH" 2> "$errors" || status=$?
+    MYSQL_PASSWORD="$password" "$CURRENT_DIR/mysql/mysql-backup.sh" "$MYSQL_USERNAME" "" "$SERVER" "$database" "$FILE_NAME" "$FILE_PATH" 2> "$errors" || status=$?
     cat "$errors" 1>&2
     [ "$status" -ne 0 ] && [ "$try" -lt 3 ] && login_refused "$errors" || break
     echo "Login refused, retrying with a new token in ${LOGIN_RETRY_SECONDS}s." 1>&2
