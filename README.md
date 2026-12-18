@@ -102,3 +102,7 @@ The container's AWS credentials (an ECS task role, say) need `rds-db:connect` on
 Setting `S3_TAG_KEY` tags every uploaded backup object (MySQL and MongoDB) with `S3_TAG_KEY=S3_TAG_VALUE`. `S3_TAG_VALUE` is optional, the tag is then created with an empty value. Tagging requires the `s3:PutObjectTagging` permission on the bucket.
 
 Using [Dockerhub](https://hub.docker.com/r/fundwave/s3-db-backup-cron)? Replace `build:` with `image: fundwave/s3-db-backup-cron:latest`
+
+### Tests
+
+`test/run.sh [image]` builds the image (or takes one) and runs `script.sh` against MariaDB over verified TLS, with `aws`, `curl` and `mongodump` stubbed, so it needs only Docker and openssl. It covers all-databases and single-database backups, IAM tokens and retries, concurrency, filters, timeouts, Mongo, bad settings and the summary lines.

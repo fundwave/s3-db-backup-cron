@@ -1,0 +1,31 @@
+#!/bin/bash
+# Stub of the aws CLI. rds generate-db-auth-token prints $TOKEN, or a wrong one for the calls numbered in $REFUSE.
+# s3api head-object and put-object keep objects under /s3/<bucket>/<key>, each with a .meta file.
+set -e
+if [ "$1 $2" = "rds generate-db-auth-token" ]; then
+  echo token >> /s3/tokens.log
+  if [[ " $REFUSE " == *" $(wc -l < /s3/tokens.log) "* ]]; then echo refused; else echo "$TOKEN"; fi
+  exit
+fi
+[ "$1" = s3api ] || { echo "stub: unsupported $*" >&2; exit 2; }
+op=$2; shift 2
+while [ $# -gt 0 ]; do
+  case $1 in
+    --bucket) bucket=$2; shift 2 ;;
+    --key) key=$2; shift 2 ;;
+    --body) body=$2; shift 2 ;;
+    --metadata) metadata=$2; shift 2 ;;
+    --tagging) tagging=$2; shift 2 ;;
+    *) shift ;;
+  esac
+done
+obj="/s3/$bucket/$key"
+case $op in
+  head-object)
+    [ -f "$obj" ] || { echo "An error occurred (404) when calling the HeadObject operation: Not Found" >&2; exit 254; }
+    sed -n 's/^sqlmd5checksum=//p' "$obj.meta" ;;
+  put-object)
+    mkdir -p "$(dirname "$obj")"
+    cp "$body" "$obj"
+    printf 'sqlmd5checksum=%s\ntagging=%s\n' "${metadata#sqlmd5checksum=}" "$tagging" > "$obj.meta" ;;
+esac
