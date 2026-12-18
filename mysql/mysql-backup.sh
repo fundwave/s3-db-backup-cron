@@ -3,7 +3,7 @@
 set -e
 
 MYSQL_USERNAME=${1}
-MYSQL_PASSWORD=${2}
+MYSQL_PASSWORD=${2:-$MYSQL_PASSWORD}
 SERVER=${3:-'db'}
 DATABASE=${4}
 FILENAME=${5:-'backup'}
@@ -19,8 +19,9 @@ TIMEOUT=()
 [ -n "${DUMP_TIMEOUT_MINUTES}" ] && TIMEOUT=(timeout "${DUMP_TIMEOUT_MINUTES}m")
 
 STATUS=0
-"${TIMEOUT[@]}" mysqldump -h "${SERVER}" --port="${MYSQL_PORT:-3306}" "${TLS_OPTIONS[@]}" --skip-dump-date --single-transaction --quick \
-  --user="${MYSQL_USERNAME}" --password="${MYSQL_PASSWORD}" "${EXTRA_OPTIONS[@]}" -- "${DATABASE}" > "${FILE_PATH}${FILENAME}.sql" || STATUS=$?
+# The password goes in the environment, not the command line, where any process could read it
+MYSQL_PWD="${MYSQL_PASSWORD}" "${TIMEOUT[@]}" mysqldump -h "${SERVER}" --port="${MYSQL_PORT:-3306}" "${TLS_OPTIONS[@]}" --skip-dump-date --single-transaction --quick \
+  --user="${MYSQL_USERNAME}" "${EXTRA_OPTIONS[@]}" -- "${DATABASE}" > "${FILE_PATH}${FILENAME}.sql" || STATUS=$?
 if [ "$STATUS" -eq 124 ] && [ -n "${DUMP_TIMEOUT_MINUTES}" ] ; then
   echo "Error: mysqldump timed out after ${DUMP_TIMEOUT_MINUTES}m." 1>&2; exit 1;
 fi
