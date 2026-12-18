@@ -41,6 +41,16 @@ Add the below section to your docker compose:
       - SERVER=
       # Leave empty to back up every database except mysql, sys, information_schema and performance_schema
       - DB_NAME=
+      # Optional, MySQL / MariaDB only
+      - MYSQL_PORT=                # defaults to 3306
+      - MYSQL_AUTH=                # iam: log in with RDS IAM tokens instead of MYSQL_PASSWORD (needs AWS_REGION)
+      - AWS_REGION=
+      - MYSQL_SSL_CA=              # CA file: connect over verified TLS (with MYSQL_AUTH=iam, defaults to the RDS bundle)
+      - MYSQLDUMP_OPTIONS=         # extra mysqldump options, e.g. --routines --events
+      - DB_REQUIRE_TABLE=          # with DB_NAME empty: only databases that have this table
+      - DB_EXCLUDE=                # with DB_NAME empty: databases to skip, comma separated
+      - MYSQL_CONCURRENCY=         # with DB_NAME empty: databases backed up at once, defaults to 1
+      - DUMP_TIMEOUT_MINUTES=      # stop a dump running longer than this; the others continue
       # Only when backing up MongoDB
       - MONGODB_URI=
       - MONGO_DATABASES=
@@ -65,7 +75,29 @@ Add the below section to your docker compose:
 
 Backups are always enabled by default. If you wish to disable backups, you can set the BACKUPS_DISABLED environment variable as `TRUE` or `true`.
 
-When `MYSQL_USERNAME` is set and `DB_NAME` is not, every database on `SERVER` is backed up except `mysql`, `sys`, `information_schema` and `performance_schema`. Each one is stored as `<S3_PREFIX><database>/<FILE_NAME>.tar.gz`. A failed database doesn't stop the others, but the run then exits with an error.
+When `MYSQL_USERNAME` is set and `DB_NAME` is not, every database on `SERVER` is backed up except `mysql`, `sys`, `information_schema` and `performance_schema` (and narrowed by `DB_REQUIRE_TABLE` and `DB_EXCLUDE`), `MYSQL_CONCURRENCY` at a time. Each one is stored as `<S3_PREFIX><database>/<FILE_NAME>.tar.gz`. A failed database doesn't stop the others, but the run then exits with an error.
+
+Every run ends with one line per backup and a summary line, for log-based alerts (alert on `BACKUP_RESULT status=failed`, and on a day without `BACKUP_RESULT`):
+
+```
+RESULT team_a ok uploaded s3://bucket/backups/team_a/backup.tar.gz
+RESULT team_b ok unchanged s3://bucket/backups/team_b/backup.tar.gz
+RESULT team_c failed mysqldump: Got error: 1045: "Access denied ..." when trying to connect
+BACKUP_RESULT status=failed databases=3 failed=1 reason="not backed up: team_c"
+```
+
+### RDS IAM authentication
+
+With `MYSQL_AUTH=iam` the container logs in to RDS (MySQL, MariaDB, Aurora) with a token from `aws rds generate-db-auth-token` instead of a password: a new one for each connection, as a token is valid for 15 minutes. It connects over TLS, verified against the RDS CA bundle of `AWS_REGION` unless `MYSQL_SSL_CA` is set. RDS sometimes refuses a valid token, so a refused login is retried twice with a new token, 30 seconds apart.
+
+The instance needs IAM authentication enabled, and a user that logs in with it:
+
+```sql
+CREATE USER backup IDENTIFIED VIA AWSAuthenticationPlugin USING 'RDS';  -- MySQL: IDENTIFIED WITH AWSAuthenticationPlugin AS 'RDS'
+GRANT SELECT, SHOW VIEW, TRIGGER, EVENT ON *.* TO backup;                -- MariaDB 10.11+: also SHOW CREATE ROUTINE, for routines
+```
+
+The container's AWS credentials (an ECS task role, say) need `rds-db:connect` on `arn:aws:rds-db:<region>:<account>:dbuser:<DbiResourceId>/<MYSQL_USERNAME>`.
 
 Setting `S3_TAG_KEY` tags every uploaded backup object (MySQL and MongoDB) with `S3_TAG_KEY=S3_TAG_VALUE`. `S3_TAG_VALUE` is optional, the tag is then created with an empty value. Tagging requires the `s3:PutObjectTagging` permission on the bucket.
 
