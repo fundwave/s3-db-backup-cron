@@ -1,0 +1,3 @@
+#!/bin/bash
+# Stub of curl for the RDS CA bundle download: writes the test CA to the -o file
+while [ $# -gt 0 ]; do [ "$1" = -o ] && cp /certs/ca.pem "$2"; shift; done
