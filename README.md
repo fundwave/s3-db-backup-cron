@@ -43,14 +43,14 @@ Add the below section to your docker compose:
       - DB_NAME=
       # Optional, MySQL / MariaDB only
       - MYSQL_PORT=                # defaults to 3306
-      - MYSQL_AUTH=                # iam: log in with RDS IAM tokens instead of MYSQL_PASSWORD (needs AWS_REGION)
-      - AWS_REGION=
+      - MYSQL_AUTH=                # specify iam or defaults to use MYSQL_PASSWORD
+      - AWS_REGION=                # required when using MYSQL_AUTH=iam
       - MYSQL_SSL_CA=              # CA file: connect over verified TLS (with MYSQL_AUTH=iam, defaults to the RDS bundle)
       - MYSQLDUMP_OPTIONS=         # extra mysqldump options, e.g. --routines --events
-      - DB_REQUIRE_TABLE=          # with DB_NAME empty: only databases that have this table
+      - DB_REQUIRE_TABLE=          # with DB_NAME empty: only backup databases that have this table
       - DB_EXCLUDE=                # with DB_NAME empty: databases to skip, comma separated
-      - MYSQL_CONCURRENCY=         # with DB_NAME empty: databases backed up at once, defaults to 1
-      - DUMP_TIMEOUT_MINUTES=      # stop a dump running longer than this; the others continue
+      - MYSQL_CONCURRENCY=         # with DB_NAME empty: parallel database backups; defaults to 1
+      - DUMP_TIMEOUT_MINUTES=      # stop a dump running longer than this; others continue
       # Only when backing up MongoDB
       - MONGODB_URI=
       - MONGO_DATABASES=
@@ -80,10 +80,10 @@ When `MYSQL_USERNAME` is set and `DB_NAME` is not, every database on `SERVER` is
 Every run ends with one line per backup and a summary line, for log-based alerts (alert on `BACKUP_RESULT status=failed`, and on a day without `BACKUP_RESULT`):
 
 ```
-RESULT team_a ok uploaded s3://bucket/backups/team_a/backup.tar.gz
-RESULT team_b ok unchanged s3://bucket/backups/team_b/backup.tar.gz
-RESULT team_c failed mysqldump: Got error: 1045: "Access denied ..." when trying to connect
-BACKUP_RESULT status=failed databases=3 failed=1 reason="not backed up: team_c"
+RESULT db_1 ok uploaded s3://bucket/backups/db_1/backup.tar.gz
+RESULT db_2 ok unchanged s3://bucket/backups/db_2/backup.tar.gz
+RESULT db_3 failed mysqldump: Got error: 1045: "Access denied ..." when trying to connect
+BACKUP_RESULT status=failed databases=3 failed=1 reason="not backed up: db_3"
 ```
 
 ### RDS IAM authentication
